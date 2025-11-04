@@ -7,6 +7,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.tagarela.data.models.Card
 import com.example.tagarela.data.models.NewCard
 import com.example.tagarela.data.models.UserCard
+import com.example.tagarela.data.models.syllables.SyllablesDTORequest
+import com.example.tagarela.data.models.syllables.SyllablesDTOResponse
 import com.example.tagarela.data.repository.CardRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -45,8 +47,13 @@ class CardViewModel(private val repository: CardRepository) : ViewModel() {
     private val _category = MutableStateFlow("meus cartoes")
     val category: StateFlow<String> = _category
 
+    private val _syllables = MutableStateFlow<SyllablesDTOResponse>(SyllablesDTOResponse(""))
+    val syllables: StateFlow<SyllablesDTOResponse> = _syllables
+
     private val _addCardResponse = MutableStateFlow<Response<NewCard>?>(null)
     val addCardResponse: StateFlow<Response<NewCard>?> = _addCardResponse
+
+
 
     init {
         Log.d("CardViewModel", "ViewModel foi inicializado.")
@@ -143,6 +150,24 @@ class CardViewModel(private val repository: CardRepository) : ViewModel() {
                 }
             } catch (e: Exception) {
                 _category.value = "default"
+            }
+            _loading.value = false
+        }
+    }
+
+    fun divideSyllables(word: String){
+        viewModelScope.launch {
+            _loading.value = true
+            try{
+                val divideSyllables = SyllablesDTORequest(word)
+                val response = repository.divideSyllables(divideSyllables)
+                if(response.isSuccessful){
+                    _syllables.value = SyllablesDTOResponse(response.body()?.silaba ?: "Erro!")
+                } else{
+                    _syllables.value = SyllablesDTOResponse("Erro!")
+                }
+            }catch (e: Exception){
+                _syllables.value = SyllablesDTOResponse("Erro!")
             }
             _loading.value = false
         }

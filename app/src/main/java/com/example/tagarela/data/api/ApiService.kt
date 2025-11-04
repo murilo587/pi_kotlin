@@ -11,6 +11,8 @@ import com.example.tagarela.data.models.SignUpResponse
 import com.example.tagarela.data.models.User
 import com.example.tagarela.data.models.UserCard
 import com.example.tagarela.data.models.UserResponse
+import com.example.tagarela.data.models.syllables.SyllablesDTORequest
+import com.example.tagarela.data.models.syllables.SyllablesDTOResponse
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
 import retrofit2.Call
@@ -61,5 +63,7 @@ interface ApiService {
     suspend fun updateUser(@Path("userId") userId: String, @Body user: User): Response<UserResponse>
     @GET("item/user/{userId}")
     suspend fun getUserCards(@Path("userId") userId: String): Response<List<UserCard>>
+    @POST("item/syllables")
+    suspend fun divideSyllables(@Body word: SyllablesDTORequest): Response<SyllablesDTOResponse>
 
 }

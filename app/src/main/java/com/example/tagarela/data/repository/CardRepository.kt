@@ -6,6 +6,8 @@ import com.example.tagarela.data.api.RetrofitClient
 import com.example.tagarela.data.models.Card
 import com.example.tagarela.data.models.NewCard
 import com.example.tagarela.data.models.UserCard
+import com.example.tagarela.data.models.syllables.SyllablesDTORequest
+import com.example.tagarela.data.models.syllables.SyllablesDTOResponse
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
 import retrofit2.Response
@@ -45,6 +47,14 @@ class CardRepository(private val context: Context) {
             apiService.uploadImage(imagePart)
         } catch (e: Exception) {
             Response.success(null)
+        }
+    }
+
+    suspend fun divideSyllables(word: SyllablesDTORequest): Response<SyllablesDTOResponse>{
+        return try{
+            apiService.divideSyllables(word)
+        }catch (e: Exception){
+            throw Exception("Erro ao dividir sílabas.")
         }
     }
 

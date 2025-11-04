@@ -32,6 +32,7 @@ import com.example.tagarela.ui.components.Menu
 import com.example.tagarela.ui.viewmodel.CardViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.tagarela.data.UserPreferences
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
@@ -42,19 +43,21 @@ fun RegisterCardScreen(navController: NavHostController) {
     val context = LocalContext.current
     val viewModel: CardViewModel = viewModel(factory = CardViewModel.Factory(CardRepository(context)))
     var name by remember { mutableStateOf("") }
-    var syllables by remember { mutableStateOf("") }
     var imageUri by remember { mutableStateOf<Uri?>(null) }
     var videoUri by remember { mutableStateOf<Uri?>(null) }
     var audioUri by remember { mutableStateOf<Uri?>(null) }
     val userPreferences = UserPreferences(context)
     val userIdFlow = userPreferences.userId.collectAsState(initial = null)
     val userId = userIdFlow.value ?: ""
-
+    val scope = rememberCoroutineScope()
+    var debounceJob by remember { mutableStateOf<Job?>(null) }
+    var nameFinished by remember { mutableStateOf(false) }
     var videoSelected by remember { mutableStateOf(false) }
     var audioSelected by remember { mutableStateOf(false) }
     var showSuccessMessage by remember { mutableStateOf(false) }
     var category by remember { mutableStateOf("meus cartoes") }
     val isLoading by viewModel.loading.collectAsState(initial = false)
+    val syllablesState by viewModel.syllables.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
@@ -72,7 +75,6 @@ fun RegisterCardScreen(navController: NavHostController) {
             }
         }
     }
-
     fun copyFileToAppDirectory(context: Context, uri: Uri, prefix: String, extension: String): File? {
         return try {
             val inputStream = context.contentResolver.openInputStream(uri)
@@ -169,15 +171,35 @@ fun RegisterCardScreen(navController: NavHostController) {
 
             item {
                 SectionTitle("INFORMAÇÕES")
-                InputField("NOME", name) { name = it }
-                InputField("SÍLABAS (SEPARADAS POR - )", syllables) { syllables = it }
+                InputField(
+                    placeholder = "NOME",
+                    value = name,
+                    onValueChange = { input: String ->
+                        name = input
+                        nameFinished = false
+                        debounceJob?.cancel()
+                        debounceJob = scope.launch {
+                            delay(500)
+                            if (name.isNotBlank()) {
+                                viewModel.divideSyllables(name)
+                                nameFinished = true
+                            }
+                        }
+                    }
+                )
+                InputField(
+                    placeholder = "SÍLABAS (SEPARADAS POR - )",
+                    value = syllablesState.silaba,
+                    onValueChange = {},
+                    enabled = nameFinished
+                )
             }
 
             item {
                 Spacer(modifier = Modifier.height(40.dp))
                 Button(
                     onClick = {
-                        if (!isLoading && name.isNotBlank() && syllables.isNotBlank() && imageUri != null && videoUri != null && audioUri != null) {
+                        if (!isLoading && name.isNotBlank() && syllablesState.silaba.isNotBlank() && imageUri != null && videoUri != null && audioUri != null) {
                             val imageFile = copyFileToAppDirectory(context, imageUri!!, "image", "jpg")
                             val videoFile = copyFileToAppDirectory(context, videoUri!!, "video", "mp4")
                             val audioFile = copyFileToAppDirectory(context, audioUri!!, "audio", "mp3")
@@ -185,7 +207,7 @@ fun RegisterCardScreen(navController: NavHostController) {
                             if (imageFile != null && videoFile != null && audioFile != null) {
                                 val newCard = NewCard(
                                     name = name,
-                                    syllables = syllables,
+                                    syllables = syllablesState.silaba,
                                     image = imageFile,
                                     video = videoFile,
                                     audio = audioFile,
@@ -298,12 +320,20 @@ fun UploadButton(text: String, onClick: () -> Unit) {
 }
 
 @Composable
-fun InputField(placeholder: String, value: String, onValueChange: (String) -> Unit) {
+fun InputField(
+    placeholder: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    enabled: Boolean = true
+) {
     TextField(
         value = value,
         onValueChange = onValueChange,
         placeholder = { Text(placeholder) },
-        modifier = Modifier.fillMaxWidth().padding(16.dp),
-        singleLine = true
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(16.dp),
+        singleLine = true,
+        enabled = enabled
     )
 }
